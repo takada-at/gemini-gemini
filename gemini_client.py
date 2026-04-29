@@ -10,11 +10,12 @@ Usage:
     python gemini_client.py -i                    # 対話モード
 """
 
+from argparse import ArgumentParser
+from urllib.parse import quote, unquote
 import asyncio
 import ssl
 import sys
 import re
-from urllib.parse import quote, unquote
 
 HOST = "localhost"
 PORT = 1965
@@ -127,9 +128,12 @@ def render_gemtext(body: str) -> list[dict]:
     return links
 
 
-async def interactive_session():
+async def interactive_session(initial_prompt: str | None = None):
     """対話的にGeminiサーバーを探索"""
-    current_path = "/"
+    if initial_prompt:
+        current_path = f"/ask/{quote(initial_prompt, safe='')}"
+    else:
+        current_path = "/"
 
     print(f"""
 {C.H1}╔══════════════════════════════════════════════════╗
@@ -236,14 +240,19 @@ async def single_query(prompt: str):
 
 
 def main():
-    if len(sys.argv) > 1:
-        arg = sys.argv[1]
-        if arg == "-i":
-            asyncio.run(interactive_session())
+    parser = ArgumentParser(description="Gemini Protocol クライアント")
+    parser.add_argument("query", nargs="?", help="直接質問するテキスト")
+    parser.add_argument(
+        "-d", "--disable-interactive", action="store_true", help="対話モードを無効化"
+    )
+    args = parser.parse_args()
+    if args.disable_interactive:
+        if args.query:
+            asyncio.run(single_query(args.query))
         else:
-            asyncio.run(single_query(arg))
+            print(f"{C.ERROR}クエリを指定してください。{C.RESET}")
     else:
-        asyncio.run(interactive_session())
+        asyncio.run(interactive_session(args.query))
 
 
 if __name__ == "__main__":
